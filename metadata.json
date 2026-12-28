@@ -1,0 +1,6 @@
+{
+  "name": "AIRPORT EMPIRE",
+  "description": "Isometric 2.5D airport management and tycoon simulation game with Persian RTL interface.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

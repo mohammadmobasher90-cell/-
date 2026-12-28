@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Permanent player profile linked to a Firebase Auth account. Strictly owner-only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique Firebase Auth Player ID (immutable)" },
+        "username": { "type": "string", "description": "Display username (3-24 chars)" },
+        "avatarKey": { "type": "string", "description": "Avatar badge identifier" },
+        "airportName": { "type": "string", "description": "Player-customizable airport name (2-36 chars)" },
+        "airportLevel": { "type": "number", "description": "Current airport level (1-100)" },
+        "airportValue": { "type": "number", "description": "Computed total airport asset value" },
+        "credits": { "type": "number", "description": "Current available money" },
+        "totalPassengers": { "type": "number", "description": "Lifetime passengers served" },
+        "totalFlights": { "type": "number", "description": "Lifetime completed flights" },
+        "achievements": { "type": "array", "description": "Unlocked achievement IDs (max 20)" },
+        "developmentProgress": { "type": "number", "description": "Overall development progress 0-100" },
+        "lastCloudSaveAt": { "type": "timestamp", "description": "Server timestamp of latest cloud save" },
+        "createdAt": { "type": "timestamp", "description": "Immutable account creation timestamp" },
+        "updatedAt": { "type": "timestamp", "description": "Last profile update timestamp" }
+      },
+      "required": [
+        "uid",
+        "username",
+        "avatarKey",
+        "airportName",
+        "airportLevel",
+        "airportValue",
+        "credits",
+        "totalPassengers",
+        "totalFlights",
+        "achievements",
+        "developmentProgress",
+        "lastCloudSaveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateAccount": {
+      "title": "PrivateAccount",
+      "description": "Isolated PII document storing email and sign-in provider metadata. Never stores passwords.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "email": { "type": "string", "description": "Account email address" },
+        "provider": { "type": "string", "description": "password or google" },
+        "createdAt": { "type": "timestamp", "description": "Immutable creation timestamp" },
+        "updatedAt": { "type": "timestamp", "description": "Last update timestamp" }
+      },
+      "required": ["uid", "email", "provider", "createdAt", "updatedAt"]
+    },
+    "AirportSave": {
+      "title": "AirportSave",
+      "description": "Complete independent airport state for one player account.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner Firebase Auth UID (immutable)" },
+        "version": { "type": "number", "description": "Save schema version (3)" },
+        "saveRevision": { "type": "number", "description": "Monotonically increasing revision counter" },
+        "airportName": { "type": "string", "description": "Airport display name" },
+        "mode": { "type": "string", "description": "career | free_play | rush_hour" },
+        "credits": { "type": "number", "description": "Current balance" },
+        "xp": { "type": "number", "description": "Accumulated experience points" },
+        "level": { "type": "number", "description": "Airport level" },
+        "simTime": { "type": "number", "description": "Simulation clock seconds" },
+        "weather": { "type": "string", "description": "clear | cloudy | rain" },
+        "tutorialCompleted": { "type": "boolean", "description": "Tutorial completion flag" },
+        "upgrades": { "type": "object", "description": "Map of facility upgrade IDs to levels" },
+        "unlockedLand": { "type": "array", "description": "List of purchased expansion land IDs" },
+        "claimedMissions": { "type": "array", "description": "List of claimed mission IDs" },
+        "achievements": { "type": "array", "description": "List of unlocked achievement IDs" },
+        "stats": { "type": "object", "description": "Lifetime game statistics map" },
+        "dailyFinance": { "type": "object", "description": "Current simulation day financial summary" },
+        "terminalQueues": { "type": "object", "description": "Passenger and baggage terminal queue state" },
+        "settings": { "type": "object", "description": "Audio, quality, and ATC settings" },
+        "schedule": { "type": "array", "description": "Bounded upcoming flight schedule entries (<=25)" },
+        "activeAircraft": { "type": "array", "description": "Bounded active aircraft states (<=16)" },
+        "ledger": { "type": "array", "description": "Recent economy transactions (<=30)" },
+        "processedTxIds": { "type": "array", "description": "Recent transaction IDs for deduplication (<=60)" },
+        "savedAtMs": { "type": "number", "description": "Client Unix timestamp for offline conflict resolution" },
+        "createdAt": { "type": "timestamp", "description": "Immutable creation timestamp" },
+        "updatedAt": { "type": "timestamp", "description": "Server timestamp of latest save" }
+      },
+      "required": [
+        "uid",
+        "version",
+        "saveRevision",
+        "airportName",
+        "mode",
+        "credits",
+        "xp",
+        "level",
+        "simTime",
+        "weather",
+        "tutorialCompleted",
+        "upgrades",
+        "unlockedLand",
+        "claimedMissions",
+        "achievements",
+        "stats",
+        "dailyFinance",
+        "terminalQueues",
+        "settings",
+        "schedule",
+        "activeAircraft",
+        "ledger",
+        "processedTxIds",
+        "savedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TransactionRecord": {
+      "title": "TransactionRecord",
+      "description": "Immutable append-only audit log for purchases, land acquisitions, mission claims, and flight income.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "txId": { "type": "string", "description": "Unique idempotency key matching docId" },
+        "kind": { "type": "string", "description": "flight_income | upgrade | land_purchase | mission_reward | service_cost" },
+        "amount": { "type": "number", "description": "Signed delta amount" },
+        "balanceAfter": { "type": "number", "description": "Account balance immediately after transaction" },
+        "label": { "type": "string", "description": "Short human-readable description (<=100 chars)" },
+        "createdAt": { "type": "timestamp", "description": "Immutable server timestamp" }
+      },
+      "required": ["uid", "txId", "kind", "amount", "balanceAfter", "label", "createdAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com", "password"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only permanent player profile."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateAccount" },
+      "description": "Owner-only private PII record (docId: account)."
+    },
+    "/users/{userId}/airports/{airportId}": {
+      "schema": { "$ref": "#/entities/AirportSave" },
+      "description": "Owner-only independent airport save state (airportId: main)."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/TransactionRecord" },
+      "description": "Owner-only append-only economic transaction ledger."
+    }
+  }
+}

@@ -1,0 +1,332 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny at root — all paths must explicitly opt in.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Common Helpers
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAvatar(avatar) {
+      return avatar in ['pilot', 'captain', 'tower', 'gold', 'cyan', 'orange'];
+    }
+
+    function isValidMode(mode) {
+      return mode in ['career', 'free_play', 'rush_hour'];
+    }
+
+    function isValidWeather(weather) {
+      return weather in ['clear', 'cloudy', 'rain'];
+    }
+
+    function isValidProvider(provider) {
+      return provider in ['password', 'google'];
+    }
+
+    function isValidTxKind(kind) {
+      return kind in ['flight_income', 'upgrade', 'land_purchase', 'mission_reward', 'service_cost'];
+    }
+
+    // Pure schema validators (never call get()/existing()/diff() inside these).
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'username',
+          'avatarKey',
+          'airportName',
+          'airportLevel',
+          'airportValue',
+          'credits',
+          'totalPassengers',
+          'totalFlights',
+          'achievements',
+          'developmentProgress',
+          'lastCloudSaveAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'username',
+          'avatarKey',
+          'airportName',
+          'airportLevel',
+          'airportValue',
+          'credits',
+          'totalPassengers',
+          'totalFlights',
+          'achievements',
+          'developmentProgress',
+          'lastCloudSaveAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 30
+        && data.avatarKey is string && isValidAvatar(data.avatarKey)
+        && data.airportName is string && data.airportName.size() >= 2 && data.airportName.size() <= 40
+        && data.airportLevel is number && data.airportLevel >= 1 && data.airportLevel <= 100
+        && data.airportValue is number && data.airportValue >= 0 && data.airportValue <= 1000000000
+        && data.credits is number && data.credits >= 0 && data.credits <= 1000000000
+        && data.totalPassengers is number && data.totalPassengers >= 0 && data.totalPassengers <= 100000000
+        && data.totalFlights is number && data.totalFlights >= 0 && data.totalFlights <= 10000000
+        && data.achievements is list && data.achievements.size() <= 20
+        && data.developmentProgress is number && data.developmentProgress >= 0 && data.developmentProgress <= 100
+        && data.lastCloudSaveAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'provider', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'provider', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 128
+        && data.provider is string && isValidProvider(data.provider)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAirportSave(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'version',
+          'saveRevision',
+          'airportName',
+          'mode',
+          'credits',
+          'xp',
+          'level',
+          'simTime',
+          'weather',
+          'tutorialCompleted',
+          'upgrades',
+          'unlockedLand',
+          'claimedMissions',
+          'achievements',
+          'stats',
+          'dailyFinance',
+          'terminalQueues',
+          'settings',
+          'schedule',
+          'activeAircraft',
+          'ledger',
+          'processedTxIds',
+          'savedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'version',
+          'saveRevision',
+          'airportName',
+          'mode',
+          'credits',
+          'xp',
+          'level',
+          'simTime',
+          'weather',
+          'tutorialCompleted',
+          'upgrades',
+          'unlockedLand',
+          'claimedMissions',
+          'achievements',
+          'stats',
+          'dailyFinance',
+          'terminalQueues',
+          'settings',
+          'schedule',
+          'activeAircraft',
+          'ledger',
+          'processedTxIds',
+          'savedAtMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId
+        && data.version is number && data.version == 3
+        && data.saveRevision is number && data.saveRevision >= 1 && data.saveRevision <= 100000000
+        && data.airportName is string && data.airportName.size() >= 2 && data.airportName.size() <= 40
+        && data.mode is string && isValidMode(data.mode)
+        && data.credits is number && data.credits >= 0 && data.credits <= 1000000000
+        && data.xp is number && data.xp >= 0 && data.xp <= 100000000
+        && data.level is number && data.level >= 1 && data.level <= 100
+        && data.simTime is number && data.simTime >= 0 && data.simTime <= 1000000000
+        && data.weather is string && isValidWeather(data.weather)
+        && data.tutorialCompleted is bool
+        && data.upgrades is map && data.upgrades.size() <= 30
+        && data.unlockedLand is list && data.unlockedLand.size() <= 10
+        && data.claimedMissions is list && data.claimedMissions.size() <= 30
+        && data.achievements is list && data.achievements.size() <= 20
+        && data.stats is map && data.stats.size() <= 25
+        && data.dailyFinance is map && data.dailyFinance.size() <= 12
+        && data.terminalQueues is map && data.terminalQueues.size() <= 12
+        && data.settings is map && data.settings.size() <= 12
+        && data.schedule is list && data.schedule.size() <= 25
+        && data.activeAircraft is list && data.activeAircraft.size() <= 16
+        && data.ledger is list && data.ledger.size() <= 30
+        && data.processedTxIds is list && data.processedTxIds.size() <= 60
+        && data.savedAtMs is number && data.savedAtMs >= 1000000000000 && data.savedAtMs <= 9999999999999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId, txId) {
+      return data.keys().hasAll(['uid', 'txId', 'kind', 'amount', 'balanceAfter', 'label', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'txId', 'kind', 'amount', 'balanceAfter', 'label', 'createdAt'])
+        && data.uid is string && data.uid == userId
+        && data.txId is string && data.txId == txId && isValidId(txId)
+        && data.kind is string && isValidTxKind(data.kind)
+        && data.amount is number && data.amount >= -100000000 && data.amount <= 100000000
+        && data.balanceAfter is number && data.balanceAfter >= 0 && data.balanceAfter <= 1000000000
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Collection Rules
+    // ─────────────────────────────────────────────────────────────────────────
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastCloudSaveAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().lastCloudSaveAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'username',
+          'avatarKey',
+          'airportName',
+          'airportLevel',
+          'airportValue',
+          'credits',
+          'totalPassengers',
+          'totalFlights',
+          'achievements',
+          'developmentProgress',
+          'lastCloudSaveAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Isolated PII document (docId must be 'account')
+      match /private/{docId} {
+        allow get: if isOwner(userId) && docId == 'account';
+        allow list: if false;
+
+        allow create: if isOwner(userId)
+          && docId == 'account'
+          && isValidPrivateAccount(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && docId == 'account'
+          && isValidPrivateAccount(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Independent personal airport save (airportId must be 'main')
+      match /airports/{airportId} {
+        allow get: if isOwner(userId) && airportId == 'main';
+        allow list: if false;
+
+        allow create: if isOwner(userId)
+          && airportId == 'main'
+          && isValidAirportSave(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && airportId == 'main'
+          && isValidAirportSave(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().saveRevision >= existing().saveRevision
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'version',
+            'saveRevision',
+            'airportName',
+            'mode',
+            'credits',
+            'xp',
+            'level',
+            'simTime',
+            'weather',
+            'tutorialCompleted',
+            'upgrades',
+            'unlockedLand',
+            'claimedMissions',
+            'achievements',
+            'stats',
+            'dailyFinance',
+            'terminalQueues',
+            'settings',
+            'schedule',
+            'activeAircraft',
+            'ledger',
+            'processedTxIds',
+            'savedAtMs',
+            'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      // Immutable append-only economic audit log
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidTransaction(incoming(), userId, txId)
+          && incoming().createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
